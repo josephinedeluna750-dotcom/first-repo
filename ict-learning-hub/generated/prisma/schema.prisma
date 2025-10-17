@@ -1,0 +1,186 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String?
+  email        String        @unique
+  image        String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  accounts     Account[]
+  sessions     Session[]
+  enrollments  Enrollment[]
+  progresses   Progress[]
+  quizAttempts QuizAttempt[]
+  forumThreads ForumThread[] @relation("UserThreads")
+  forumPosts   ForumPost[]   @relation("UserPosts")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Topic {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  description String
+  category    TopicCategory
+  lessons     Lesson[]
+  resources   Resource[]
+  enrollments Enrollment[]
+  createdAt   DateTime      @default(now())
+}
+
+enum TopicCategory {
+  PROGRAMMING
+  WEB_DEVELOPMENT
+  DATA_SCIENCE
+  NETWORKING
+  CYBERSECURITY
+  AI
+  MACHINE_LEARNING
+  CLOUD_COMPUTING
+  IOT
+}
+
+model Lesson {
+  id         String     @id @default(cuid())
+  title      String
+  slug       String     @unique
+  summary    String
+  content    String
+  topicId    String
+  topic      Topic      @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  orderIndex Int        @default(0)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  quizzes    Quiz[]
+  resources  Resource[]
+  progresses Progress[]
+}
+
+model Resource {
+  id          String       @id @default(cuid())
+  title       String
+  type        ResourceType
+  url         String
+  description String?
+  topicId     String?
+  topic       Topic?       @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  lessonId    String?
+  lesson      Lesson?      @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  createdAt   DateTime     @default(now())
+}
+
+enum ResourceType {
+  PDF
+  VIDEO
+  ARTICLE
+  INTERACTIVE
+}
+
+model Enrollment {
+  id        String   @id @default(cuid())
+  userId    String
+  topicId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic     Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, topicId])
+}
+
+model Progress {
+  id        String   @id @default(cuid())
+  userId    String
+  lessonId  String
+  completed Boolean  @default(false)
+  score     Int? // latest quiz score for lesson
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+}
+
+model Quiz {
+  id        String        @id @default(cuid())
+  lessonId  String
+  lesson    Lesson        @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  title     String
+  questions Question[]
+  attempts  QuizAttempt[]
+}
+
+model Question {
+  id        String @id @default(cuid())
+  quizId    String
+  quiz      Quiz   @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  prompt    String
+  options   Json
+  answerIdx Int
+}
+
+model QuizAttempt {
+  id        String   @id @default(cuid())
+  quizId    String
+  userId    String
+  score     Int
+  createdAt DateTime @default(now())
+  quiz      Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ForumThread {
+  id        String      @id @default(cuid())
+  title     String
+  body      String
+  authorId  String
+  author    User        @relation("UserThreads", fields: [authorId], references: [id], onDelete: Cascade)
+  posts     ForumPost[]
+  createdAt DateTime    @default(now())
+}
+
+model ForumPost {
+  id        String      @id @default(cuid())
+  body      String
+  authorId  String
+  threadId  String
+  author    User        @relation("UserPosts", fields: [authorId], references: [id], onDelete: Cascade)
+  thread    ForumThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now())
+}
